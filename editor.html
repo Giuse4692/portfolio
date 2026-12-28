@@ -731,7 +731,7 @@ function softwareOptions(values,key){
  const list=Array.from(new Set([...catalog.map(x=>x[0]),...(Array.isArray(values)?values:[])]));
  return '<div class="field full"><span class="legend">Software (facoltativo)</span><div class="software-grid" data-software="'+key+'">'+list.map(label=>{
   const entry=catalog.find(c=>c[0]===label),file=entry?.[1];
-  return '<label class="software-option"><input type="checkbox" value="'+esc(label)+'" '+(values?.includes(label)?'checked':'')+'>'+(file?'<img class="'+(['unity','unrealengine'].includes(file)?'dark':'')+'" src="assets/software/'+file+'.svg" alt="">':'<span class="fallback-logo">'+esc(entry?.[2]||label.slice(0,2))+'</span>')+esc(label)+'</label>';
+  return '<label class="software-option"><input type="checkbox" value="'+esc(label)+'" '+(values?.includes(label)?'checked':'')+'>'+(file?'<img class="'+(['unity','unrealengine'].includes(file)?'dark':'')+'" src="'+(file==='unrealengine'?'unrealengine.svg':'assets/software/'+file+'.svg')+'" alt="">':'<span class="fallback-logo">'+esc(entry?.[2]||label.slice(0,2))+'</span>')+esc(label)+'</label>';
  }).join('')+'</div><div class="row"><input class="custom-software" placeholder="Altro software" type="text"><button type="button" data-action="custom-software" data-key="'+key+'">Aggiungi</button></div></div>';
 }
 function mediaField(o,key,label,accept,scope='root',index=-1){
