@@ -22,14 +22,22 @@ fieldset{border:0;border-top:1px solid var(--line);margin:20px 0 0;padding:17px 
 </style>
 </head>
 <body>
-<header><div><h1>Portfolio · Editor</h1><p>Modifica i contenuti, poi esporta i file per GitHub.</p></div><div class="header-actions"><a href="./" target="_blank" rel="noopener">Apri portfolio</a><button type="button" class="primary" id="export">Esporta ZIP</button></div></header>
+<header><div><h1>Portfolio · Editor</h1><p>Modifica i contenuti e pubblicali direttamente.</p></div><div class="header-actions"><a href="./" target="_blank" rel="noopener">Apri portfolio</a><button type="button" id="export">Backup ZIP</button><button type="button" id="github-disconnect" hidden>Disconnetti</button><button type="button" class="primary" id="publish">Pubblica sul sito</button></div></header>
 <main>
-<p class="notice">Le modifiche restano in questa sessione finché non esporti lo ZIP. Nessuna modifica viene pubblicata automaticamente.</p>
-<div class="tabs"><button class="active" data-page="projects" type="button">Progetti</button><button data-page="profile" type="button">Profilo e contatti</button><button data-page="categories" type="button">Categorie</button></div>
+<p class="notice">Aggiungi i tuoi contenuti e premi Pubblica sul sito. La prima volta collega GitHub. Il backup ZIP è facoltativo.</p>
+<section id="publish-config" class="form-panel" hidden style="margin-bottom:18px">
+<h2>Collega GitHub</h2><p class="notice">Una sola configurazione per questa sessione. Inserisci un token GitHub limitato al repository, con permesso Contents: Read and write. Il token resta soltanto in memoria e non viene inserito nei file pubblicati.</p>
+<div class="form-grid"><label class="field">Repository (utente/nome)<input type="text" id="github-repo" autocomplete="off"></label><label class="field">Branch<input type="text" id="github-branch" value="main" autocomplete="off"></label><label class="field full">Token GitHub<input type="password" id="github-token" autocomplete="off" placeholder="github_pat_…"></label></div>
+<p class="notice"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Crea il token su GitHub</a> · Seleziona solo il repository del portfolio.</p>
+<div class="row"><button id="github-connect" class="primary" type="button">Collega e pubblica</button><button id="github-cancel" type="button">Annulla</button></div></section>
+<p id="publish-status" class="status" role="status" aria-live="polite"></p><div class="tabs"><button class="active" data-page="projects" type="button">Progetti</button><button data-page="profile" type="button">Profilo e contatti</button><button data-page="categories" type="button">Categorie</button></div>
 <div class="layout" id="layout"><aside class="list-panel" id="sidebar"><div class="row spread"><h2>Progetti</h2><button id="add" type="button">+ Nuovo</button></div><div id="project-list"></div><div class="row"><button id="up" type="button" title="Sposta sopra">↑</button><button id="down" type="button" title="Sposta sotto">↓</button><button id="remove" class="danger" type="button">Elimina</button></div></aside><section class="form-panel" id="form"></section></div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 </main>
-<script src="projects.js"></script>
+<script>
+window.PORTFOLIO_EDITOR_DATA_URL='projects.js?v='+Date.now();
+document.write('<script src="'+window.PORTFOLIO_EDITOR_DATA_URL+'"><\/script>');
+</script>
 
 <script>
 /*
@@ -731,7 +739,7 @@ function softwareOptions(values,key){
  const list=Array.from(new Set([...catalog.map(x=>x[0]),...(Array.isArray(values)?values:[])]));
  return '<div class="field full"><span class="legend">Software (facoltativo)</span><div class="software-grid" data-software="'+key+'">'+list.map(label=>{
   const entry=catalog.find(c=>c[0]===label),file=entry?.[1];
-  return '<label class="software-option"><input type="checkbox" value="'+esc(label)+'" '+(values?.includes(label)?'checked':'')+'>'+(file?'<img class="'+(['unity','unrealengine'].includes(file)?'dark':'')+'" src="'+(file==='unrealengine'?'unrealengine.svg':'assets/software/'+file+'.svg')+'" alt="">':'<span class="fallback-logo">'+esc(entry?.[2]||label.slice(0,2))+'</span>')+esc(label)+'</label>';
+  return '<label class="software-option"><input type="checkbox" value="'+esc(label)+'" '+(values?.includes(label)?'checked':'')+'>'+(file?'<img class="'+(['unity','unrealengine'].includes(file)?'dark':'')+'" src="'+('assets/software/'+file+'.svg?v=logos-2')+'" alt="">':'<span class="fallback-logo">'+esc(entry?.[2]||label.slice(0,2))+'</span>')+esc(label)+'</label>';
  }).join('')+'</div><div class="row"><input class="custom-software" placeholder="Altro software" type="text"><button type="button" data-action="custom-software" data-key="'+key+'">Aggiungi</button></div></div>';
 }
 function mediaField(o,key,label,accept,scope='root',index=-1){
@@ -872,7 +880,7 @@ form.onclick=e=>{
  }else return;
  changed();render();
 };
-function setBusy(value){busy=value;$('#export').disabled=value;$('#add').disabled=value}
+function setBusy(value){busy=value;$('#export').disabled=value;$('#add').disabled=value;$('#publish').disabled=value;$('#github-connect').disabled=value;$('#github-disconnect').disabled=value;}
 async function resizeImage(file,maxSize,quality){
  let bitmap;
  try{bitmap=await createImageBitmap(file)}catch(e){return null}
@@ -940,6 +948,140 @@ $('#export').onclick=async()=>{
   dirty=false;message('ZIP pronto: estrailo e carica projects.js e gli eventuali nuovi file nella cartella assets/projects su GitHub.','ok');
  }catch(e){message('Esportazione non riuscita: '+e.message,'error')}finally{setBusy(false)}
 };
+// Direct GitHub publishing; credentials are kept in memory, never saved to the repo.
+let githubSession=null, baselineTextPromise=null, publishingGeneration=0;
+const publishButton=$('#publish'), configPanel=$('#publish-config'), publishStatus=$('#publish-status');
+const repoField=$('#github-repo'), branchField=$('#github-branch'), tokenField=$('#github-token');
+const hostMatch=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+const pathRepo=location.pathname.split('/').filter(Boolean)[0];
+repoField.value=hostMatch&&pathRepo?hostMatch[1]+'/'+pathRepo:'Giuse4692/portfolio';
+branchField.value='main';
+baselineTextPromise=fetch(window.PORTFOLIO_EDITOR_DATA_URL,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Dati pubblicati non disponibili');return r.text()}).catch(()=>null);
+function publicationMessage(text,type=''){
+ publishStatus.textContent=text;
+ publishStatus.className='status '+type;
+}
+function encodeSegment(value){return encodeURIComponent(value)}
+function githubApi(session){
+ const [owner,repo]=session.repo.split('/');
+ const base='https://api.github.com/repos/'+encodeSegment(owner)+'/'+encodeSegment(repo);
+ return async function api(path,method='GET',body){
+  const res=await fetch(base+path,{
+   method,cache:'no-store',redirect:'error',
+   headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+session.token,'X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},
+   ...(body?{body:JSON.stringify(body)}:{})
+  });
+  const result=await res.json().catch(()=>({}));
+  if(!res.ok){
+   if(res.status===401)throw new Error('Token non valido o scaduto.');
+   if(res.status===403)throw new Error('Accesso negato: verifica che il token abbia Contents: Read and write per questo repository.');
+   if(res.status===404)throw new Error('Repository, branch o file non trovato. Controlla la configurazione e i permessi del token.');
+   if(res.status===409||res.status===422)throw new Error('GitHub ha rifiutato la modifica. Il branch potrebbe essere cambiato o protetto: aggiorna la pagina e riprova.');
+   throw new Error('GitHub: HTTP '+res.status+' — '+(result.message||'errore'));
+  }
+  return result;
+ };
+}
+function decodeGitText(value){
+ const binary=atob(value.replace(/\s/g,''));
+ return new TextDecoder().decode(Uint8Array.from(binary,c=>c.charCodeAt(0)));
+}
+async function blobBase64(blob){
+ const bytes=new Uint8Array(await blob.arrayBuffer()),parts=[];
+ for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return btoa(parts.join(''));
+}
+function updateProjectsVersion(html,stamp){
+ const pattern=/(src=["'])projects\.js(?:\?[^"']*)?(["'])/;
+ if(!pattern.test(html))throw new Error('index.html non contiene il riferimento previsto a projects.js.');
+ return html.replace(pattern,(_,left,right)=>left+'projects.js?v='+stamp+right);
+}
+async function publishAtomic(api,branch,baseline,newText,fileMap,progress){
+ const ref=await api('/git/ref/heads/'+encodeSegment(branch));
+ const head=ref.object.sha;
+ const commit=await api('/git/commits/'+head);
+ const current=await api('/contents/projects.js?ref='+encodeSegment(head));
+ const actual=decodeGitText(current.content);
+ if(baseline===null||actual.replace(/\r\n/g,'\n')!==baseline.replace(/\r\n/g,'\n')){
+  throw new Error('Il contenuto online non coincide ancora con il repository. Aspetta la pubblicazione, ricarica l’editor e riprendi le modifiche. Nessun file è stato sovrascritto.');
+ }
+ const indexResponse=await api('/contents/index.html?ref='+encodeSegment(head));
+ const indexText=decodeGitText(indexResponse.content);
+ const stamp=Date.now().toString();
+ const tree=[
+  {path:'projects.js',mode:'100644',type:'blob',content:newText},
+  {path:'index.html',mode:'100644',type:'blob',content:updateProjectsVersion(indexText,stamp)}
+ ];
+ let n=0;
+ for(const [path,blob] of fileMap){
+  if(!/^assets\/projects\/[a-zA-Z0-9._-]+$/.test(path))throw new Error('Percorso asset non valido: '+path);
+  progress('Caricamento '+(++n)+' / '+fileMap.size+' — '+path.split('/').pop());
+  const result=await api('/git/blobs','POST',{content:await blobBase64(blob),encoding:'base64'});
+  tree.push({path,mode:'100644',type:'blob',sha:result.sha});
+ }
+ progress('Salvataggio delle modifiche su GitHub…');
+ const nextTree=await api('/git/trees','POST',{base_tree:commit.tree.sha,tree});
+ const nextCommit=await api('/git/commits','POST',{message:'Update portfolio from editor',tree:nextTree.sha,parents:[head]});
+ await api('/git/refs/heads/'+encodeSegment(branch),'PATCH',{sha:nextCommit.sha,force:false});
+ return {sha:nextCommit.sha,stamp};
+}
+const canonicalData=()=> '// Generated by Portfolio Editor.\nwindow.PORTFOLIO = '+JSON.stringify(data,null,2)+';\n';
+function showConfig(){
+ configPanel.hidden=false;
+ tokenField.focus();
+}
+function disconnect(){
+ githubSession=null;tokenField.value='';$('#github-disconnect').hidden=true;
+ publicationMessage('Collegamento chiuso. Le modifiche non pubblicate restano nell’editor.');
+}
+function checkDeployment(newText,generation){
+ let attempt=0;
+ const check=async()=>{
+  if(generation!==publishingGeneration)return;
+  try{
+   const r=await fetch('projects.js?v='+Date.now(),{cache:'no-store'});
+   if(r.ok&&(await r.text()).replace(/\r\n/g,'\n')===newText.replace(/\r\n/g,'\n')){
+    publicationMessage('Sito aggiornato. Puoi aprire il portfolio.','ok');return;
+   }
+  }catch(e){}
+  if(++attempt<24)setTimeout(check,5000);
+  else publicationMessage('Commit salvato su GitHub. La pubblicazione è ancora in corso: controlla GitHub Actions.','ok');
+ };
+ setTimeout(check,4000);
+}
+async function publishNow(){
+ if(busy)return;
+ const error=validate();if(error){publicationMessage(error,'error');return}
+ if(!githubSession){showConfig();return}
+ setBusy(true);
+ const generation=++publishingGeneration;
+ publicationMessage('Verifica del repository…');
+ try{
+  const newText=canonicalData(),baseline=await baselineTextPromise;
+  const fileMap=new Map([...getAssetPaths()].map(path=>[path,assets.get(path)]));
+  const result=await publishAtomic(githubApi(githubSession),githubSession.branch,baseline,newText,fileMap,publicationMessage);
+  baselineTextPromise=Promise.resolve(newText);
+  for(const path of fileMap.keys())assets.delete(path);
+  dirty=false;
+  publicationMessage('Commit salvato. GitHub Pages sta aggiornando il sito…','ok');
+  checkDeployment(newText,generation);
+ }catch(e){publicationMessage(e.message||'Pubblicazione non riuscita.','error')}
+ finally{setBusy(false)}
+}
+publishButton.onclick=()=>publishNow();
+$('#github-connect').onclick=()=>{
+ if(busy)return;
+ const repo=repoField.value.trim(),branch=branchField.value.trim(),token=tokenField.value.trim();
+ if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)||!branch||!token){publicationMessage('Inserisci repository (utente/nome), branch e token.','error');return}
+ githubSession={repo,branch,token};
+ tokenField.value='';
+ configPanel.hidden=true;
+ $('#github-disconnect').hidden=false;
+ publishNow();
+};
+$('#github-cancel').onclick=()=>{configPanel.hidden=true;tokenField.value=''};
+$('#github-disconnect').onclick=()=>{if(!busy)disconnect()};
+
 render();
 
 </script>

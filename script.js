@@ -94,7 +94,7 @@ function softwareBadge(name){
  const value=String(name).trim(),key=value.toLowerCase().replace(/^adobe |^autodesk /,'');
  const entry=softwareCatalog.find(([label])=>label.toLowerCase()===key);
  const file=entry?.[1],short=entry?.[2]||value.slice(0,2);
- return '<span class="hero-tool">'+(file?'<img class="tool-logo logo-'+file+'" src="'+(file==='unrealengine'?'unrealengine.svg':'assets/software/'+file+'.svg')+'" alt="" width="27" height="27" decoding="async">':'<span class="tool-symbol tool-generic" aria-hidden="true">'+esc(short)+'</span>')+esc(value)+'</span>';
+ return '<span class="hero-tool">'+(file?'<img class="tool-logo logo-'+file+'" src="'+('assets/software/'+file+'.svg?v=logos-2')+'" alt="" width="27" height="27" decoding="async">':'<span class="tool-symbol tool-generic" aria-hidden="true">'+esc(short)+'</span>')+esc(value)+'</span>';
 }
 function projectSoftware(p){
  return Array.isArray(p.software)&&p.software.length?'<div class="project-software">'+p.software.map(softwareBadge).join('')+'</div>':'';
@@ -401,7 +401,7 @@ function profileEntries(items){
 function profileContactRow(label,url,description,ic){
  if(!url&&!data.demo)return '';
  const logo=label==='LinkedIn'?'linkedin':label==='ArtStation'?'artstation':'';
- const content=(logo?'<img class="contact-brand-logo" src="assets/software/'+logo+'.svg" alt="" width="24" height="24">':icon(ic))+'<span class="profile-contact-text"><strong>'+esc(label)+'</strong><span>'+esc(url?description:'Not added yet')+'</span></span>';
+ const content=(logo?'<img class="contact-brand-logo" src="assets/software/'+logo+'.svg?v=logos-2" alt="" width="24" height="24">':icon(ic))+'<span class="profile-contact-text"><strong>'+esc(label)+'</strong><span>'+esc(url?description:'Not added yet')+'</span></span>';
  return url
   ?'<a class="profile-contact-row" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+content+icon('link')+'</a>'
   :'<div class="profile-contact-row unavailable">'+content+'</div>';
