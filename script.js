@@ -41,22 +41,37 @@ if(footerContact){
  }
 }
 $('.skip').addEventListener('click',e=>{e.preventDefault();routeView.focus()});
-function navActive(key){$$('[data-nav]').forEach(a=>{const on=a.dataset.nav===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+let currentNav='';
+const navElement=$('#nav');
+navElement.insertAdjacentHTML('beforeend','<span class="nav-indicator" aria-hidden="true" hidden></span>');
+function syncNavIndicator(){
+ const bar=$('.nav-indicator'),link=$$('[data-nav]').find(a=>a.dataset.nav===currentNav);
+ if(!bar)return;
+ if(!link){bar.hidden=true;return;}
+ bar.style.transform='translateX('+link.offsetLeft+'px)';
+ bar.style.width=link.offsetWidth+'px';
+ bar.hidden=false;
+}
+function navActive(key){
+ currentNav=key;
+ $$('[data-nav]').forEach(a=>{const on=a.dataset.nav===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ syncNavIndicator();
+}
+window.addEventListener('resize',syncNavIndicator);
 function crumbs(items){return '<div class="crumbs"><a href="#/">Home</a>'+items.map((item,i)=>icon('right')+(item.url?'<a href="'+esc(item.url)+'">'+esc(item.label)+'</a>':'<span>'+esc(item.label)+'</span>')).join('')+'</div>'}
 let stop3D=null;
 function close3D(){if(stop3D){stop3D();stop3D=null}}
 function draw(html){close3D();routeView.innerHTML='<div class="route">'+html+'</div>'}
 function art(p){return '<span class="art" style="background-image:url(\''+esc(projectImage(p))+'\');background-size:cover;background-position:center"></span>'}
+const softwareCatalog=[["Maya","maya","M"],["Blender","blender","B"],["Unreal Engine","unrealengine","UE"],["Premiere Pro","premierepro","Pr"],["Photoshop","photoshop","Ps"],["After Effects","aftereffects","Ae"],["Unity","unity","U"],["Godot","godot","G"],["Figma","figma","F"],["ZBrush","","Z"],["Substance 3D Painter","","Sp"],["Substance 3D Designer","","Sd"],["DaVinci Resolve","","DR"],["Illustrator","","Ai"],["3ds Max","","3ds"],["Houdini","","H"]];
 function softwareBadge(name){
- const styles={
-  'maya':['M','maya'],
-  'unreal engine':['UE','unreal'],
-  'premiere pro':['Pr','premiere'],
-  'blender':['B','blender']
- };
- const key=String(name).trim().toLowerCase();
- const [short,skin]=styles[key]||[String(name).slice(0,2),'generic'];
- return '<span class="hero-tool"><span class="tool-symbol tool-'+skin+'" aria-hidden="true">'+esc(short)+'</span>'+esc(name)+'</span>';
+ const value=String(name).trim(),key=value.toLowerCase().replace(/^adobe |^autodesk /,'');
+ const entry=softwareCatalog.find(([label])=>label.toLowerCase()===key);
+ const file=entry?.[1],short=entry?.[2]||value.slice(0,2);
+ return '<span class="hero-tool">'+(file?'<img class="tool-logo logo-'+file+'" src="assets/software/'+file+'.svg" alt="" width="27" height="27" decoding="async">':'<span class="tool-symbol tool-generic" aria-hidden="true">'+esc(short)+'</span>')+esc(value)+'</span>';
+}
+function projectSoftware(p){
+ return Array.isArray(p.software)&&p.software.length?'<div class="project-software">'+p.software.map(softwareBadge).join('')+'</div>':'';
 }
 function home(){
  navActive('');
@@ -118,8 +133,8 @@ const selectedURL=(category,id)=>categoryURL(category)+'/'+encodeURIComponent(id
 
 function projectCard(p,category){
  return '<a class="work-item" href="'+selectedURL(category,p.id)+'" data-project-id="'+esc(p.id)+'">'+
-  '<span class="work-item-image"><img src="'+esc(projectImage(p))+'" alt="" loading="lazy" decoding="async">'+
-   (p.video||p.model?'<span class="work-item-type">'+icon(p.video?'play':'cube')+'</span>':'')+
+  '<span class="work-item-image"><img src="'+esc(p.thumbnail||projectImage(p))+'" alt="" loading="lazy" decoding="async">'+
+   ((p.category==='video'&&p.video)||(p.category==='3d'&&p.model)?'<span class="work-item-type">'+icon(p.category==='video'?'play':'cube')+'</span>':'')+
   '</span><span class="work-item-title">'+esc(p.title)+'</span></a>';
 }
 
@@ -171,22 +186,30 @@ function gallery(id,requested){
  select(first,false);
 }
 
-let viewerPromise;
-function loadViewer(){
- if(customElements.get('model-viewer'))return Promise.resolve();
- if(viewerPromise)return viewerPromise;
- viewerPromise=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');
-  script.type='module';
-  script.src='https://unpkg.com/@google/model-viewer@4.1.0/dist/model-viewer.min.js';
-  const timer=setTimeout(()=>{script.remove();reject(new Error('Viewer timeout'))},12000);
-  script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Viewer unavailable'))};
-  script.onload=()=>customElements.whenDefined('model-viewer').then(()=>{clearTimeout(timer);resolve()});
-  document.head.append(script);
- }).catch(error=>{viewerPromise=null;throw error});
- return viewerPromise;
+function watchImage(frame,img){
+ if(!frame||!img)return;
+ const status=frame.querySelector('.media-status');
+ if(!status)return;
+ function ready(){status.hidden=true;}
+ function failed(){status.textContent='Image unavailable';status.hidden=false;}
+ function start(){status.textContent='Loading image…';status.hidden=false;if(img.complete){if(img.naturalWidth)ready();else if(img.getAttribute('src'))failed();}}
+ img.onload=ready;img.onerror=failed;
+ start();
+ return start;
 }
-
+function watchVideo(frame,video){
+ if(!frame||!video)return;
+ const status=frame.querySelector('.media-status');
+ if(!status)return;
+ const hide=()=>{status.hidden=true;};
+ const show=()=>{status.textContent='Loading video…';status.hidden=false;};
+ video.addEventListener('play',()=>{if(video.readyState<3)show()});
+ video.addEventListener('waiting',()=>{if(!video.paused)show()});
+ video.addEventListener('playing',hide);
+ video.addEventListener('canplay',hide);
+ video.addEventListener('pause',hide);
+ video.addEventListener('error',()=>{status.textContent='Video unavailable';status.hidden=false});
+}
 function renderPreview(p){
  close3D();
  const preview=$('#work-preview');
@@ -194,34 +217,27 @@ function renderPreview(p){
  if(previousVideo)previousVideo.pause();
  if(p.category==='3d'&&p.model){render3DPreview(p,preview);return;}
  const images=[{src:projectImage(p),caption:p.title},...(p.gallery||[]).map(g=>typeof g==='string'?{src:g,caption:''}:g).filter(g=>g&&g.src)];
- let index=0,mode=p.video&&p.category!=='3d'?'video':'images';
- const modes=[{id:'images',label:'Images',ic:'pen'},...(p.video&&p.category!=='3d'?[{id:'video',label:'Video',ic:'play'}]:[]),...(p.model?[{id:'model',label:'3D model',ic:'cube'}]:[])];
+ let index=0;
+ const videoMode=p.category==='video'&&!!p.video;
  preview.innerHTML=
-  (modes.length>1?'<div class="work-media-tabs" aria-label="Media type">'+modes.map(m=>'<button type="button" class="work-media-tab" data-media-mode="'+m.id+'" aria-pressed="false">'+icon(m.ic)+esc(m.label)+'</button>').join('')+'</div>':'')+
   '<div id="work-media"></div>'+
   '<div class="work-project-info"><h2>'+esc(p.title)+'</h2>'+
-   (p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+
+   (p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+projectSoftware(p)+
    (p.description?'<p class="work-description">'+esc(p.description)+'</p>':'')+
    (p.role||p.date?'<dl class="work-facts">'+(p.role?'<div><dt>My contribution</dt><dd>'+esc(p.role)+'</dd></div>':'')+(p.date?'<div><dt>Year</dt><dd>'+esc(String(p.date).slice(0,4))+'</dd></div>':'')+'</dl>':'')+
    (p.category==='3d'&&!p.model?'<p class="work-no-model">3D model not available yet.</p>':'')+
+   (p.category==='video'&&!p.video?'<p class="work-no-model">Video not available yet.</p>':'')+
    (p.demo?'<p class="notice">Demo artwork · replace with actual work.</p>':'')+
   '</div>';
  const media=$('#work-media');
- const tabs=$$('#work-preview [data-media-mode]');
- function updateTabs(){
-  tabs.forEach(b=>{
-   const active=b.dataset.mediaMode===mode;
-   b.classList.toggle('active',active);
-   b.setAttribute('aria-pressed',String(active));
-  });
- }
  function showImage(){
   const item=images[index];
-  media.innerHTML='<div class="work-media-frame"><img id="work-image" src="'+esc(item.src)+'" alt="'+esc(item.caption||p.title)+'" decoding="async">'+
+  media.innerHTML='<div class="work-media-frame"><img id="work-image" src="'+esc(item.src)+'" alt="'+esc(item.caption||p.title)+'" decoding="async"><p class="media-status" role="status" hidden></p>'+
    '<button class="work-expand" id="work-expand" aria-label="View full size" title="View full size">'+icon('expand')+'</button>'+
    (images.length>1?'<button class="work-image-arrow work-image-prev" id="work-prev" aria-label="Previous image">'+icon('left')+'</button><button class="work-image-arrow work-image-next" id="work-next" aria-label="Next image">'+icon('right')+'</button>':'')+
    '</div>'+
    (images.length>1?'<div class="work-image-caption"><span>'+esc(item.caption||p.title)+'</span><span>'+ (index+1)+' / '+images.length+'</span></div>':'');
+  const refreshLoading=watchImage(media.querySelector('.work-media-frame'),media.querySelector('#work-image'));
   $('#work-expand').onclick=()=>openLightbox(images,index);
   if(images.length>1){
    // Update the image in place; keep the controls and keyboard focus.
@@ -230,6 +246,7 @@ function renderPreview(p){
     const next=images[index],img=$('#work-image');
     img.src=next.src;
     img.alt=next.caption||p.title;
+    refreshLoading?.();
     $('.work-image-caption span:first-child').textContent=next.caption||p.title;
     $('.work-image-caption span:last-child').textContent=(index+1)+' / '+images.length;
    }
@@ -237,35 +254,12 @@ function renderPreview(p){
    $('#work-next').onclick=()=>step(1);
   }
  }
- async function showModel(){
-  media.innerHTML='<div class="work-media-frame work-model-frame" id="inline-model"><p class="work-loading">Loading 3D model…</p></div>';
-  const shell=$('#inline-model');
-  const fallback=()=>{shell.innerHTML='<p class="work-loading">The 3D viewer could not load. <a class="text-btn" href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'};
-  try{
-   await loadViewer();
-   if(!shell.isConnected||mode!=='model'||activeProject!==p)return;
-   shell.innerHTML='<model-viewer src="'+esc(p.model)+'" alt="'+esc(p.title)+'" camera-controls shadow-intensity="1" exposure="1" touch-action="pan-y"></model-viewer>';
-   shell.querySelector('model-viewer').addEventListener('error',fallback);
-  }catch(e){if(shell.isConnected&&mode==='model'&&activeProject===p)fallback()}
+ if(videoMode){
+  media.innerHTML='<div class="work-media-frame"><video controls playsinline preload="none" poster="'+esc(projectImage(p))+'" src="'+esc(p.video)+'">Your browser does not support video.</video><p class="media-status" role="status" hidden></p></div>';
+  watchVideo(media.querySelector('.work-media-frame'),media.querySelector('video'));
+ }else{
+  showImage();
  }
- function showMode(){
-  const old=media.querySelector('video');
-  if(old)old.pause();
-  updateTabs();
-  if(mode==='video'){
-   media.innerHTML='<div class="work-media-frame"><video controls playsinline preload="none" poster="'+esc(projectImage(p))+'" src="'+esc(p.video)+'">Your browser does not support video.</video></div>';
-  }else if(mode==='model'){
-   showModel();
-  }else{
-   showImage();
-  }
- }
- tabs.forEach(b=>b.onclick=()=>{
-  if(mode===b.dataset.mediaMode)return;
-  mode=b.dataset.mediaMode;
-  showMode();
- });
- showMode();
 }
 
 // Dedicated 3D viewer, no Images/3D Model switch in 3D Art.
@@ -282,7 +276,7 @@ function render3DPreview(p,preview){
     '<button type="button" class="asset-reset" id="asset-reset" disabled>'+icon('refresh')+'Reset view</button></div>'+
   '</section>'+
   '<div class="work-project-info"><h2>'+esc(p.title)+'</h2>'+
-   '<div class="asset-meta">'+(p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+'<span id="asset-stats" class="asset-stats"></span></div>'+
+   '<div class="asset-meta">'+(p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+'<span id="asset-stats" class="asset-stats"></span></div>'+projectSoftware(p)+
    (p.description?'<p class="work-description">'+esc(p.description)+'</p>':'')+
    (p.role?'<p class="work-tools asset-role">'+esc(p.role)+'</p>':'')+
    (p.demo?'<p class="notice">Demo artwork · replace with actual work.</p>':'')+
