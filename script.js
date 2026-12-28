@@ -23,22 +23,81 @@ let featureIndex=0, activeRoute='', activeProject=null, imageList=[], imageIndex
 function navItem(label,url,ic,key){return '<a class="nav-link" data-nav="'+esc(key)+'" href="'+url+'">'+icon(ic)+esc(label)+'</a>'}
 $('#nav').innerHTML=data.categories.map(c=>navItem(c.label,categoryURL(c.id),c.icon,c.id)).join('')+navItem('About','#/about','user','about')+navItem('Contact','#/contact','mail','contact');
 $('.mark').textContent=data.mark||'N';
+$('.brand').insertAdjacentHTML('beforeend',
+ '<span class="brand-identity"><span class="brand-name">'+esc(data.name)+'</span><span class="brand-role">'+esc(data.role||'Digital Artist')+'</span></span>');
+$('.brand').setAttribute('aria-label', data.name+' — Portfolio home');
 $('#footer-name').textContent=data.name+(data.demo?' · Portfolio preview':' · Portfolio');
 $('.skip').addEventListener('click',e=>{e.preventDefault();routeView.focus()});
 function navActive(key){$$('[data-nav]').forEach(a=>{const on=a.dataset.nav===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function crumbs(items){return '<div class="crumbs"><a href="#/">Home</a>'+items.map((item,i)=>icon('right')+(item.url?'<a href="'+esc(item.url)+'">'+esc(item.label)+'</a>':'<span>'+esc(item.label)+'</span>')).join('')+'</div>'}
 function draw(html){routeView.innerHTML='<div class="route">'+html+'</div>'}
 function art(p){return '<span class="art" style="background-image:url(\''+esc(projectImage(p))+'\');background-size:cover;background-position:center"></span>'}
+function softwareBadge(name){
+ const styles={
+  'maya':['M','maya'],
+  'unreal engine':['UE','unreal'],
+  'premiere pro':['Pr','premiere'],
+  'blender':['B','blender']
+ };
+ const key=String(name).trim().toLowerCase();
+ const [short,skin]=styles[key]||[String(name).slice(0,2),'generic'];
+ return '<span class="hero-tool"><span class="tool-symbol tool-'+skin+'" aria-hidden="true">'+esc(short)+'</span>'+esc(name)+'</span>';
+}
 function home(){
- navActive('');document.title=data.name+' — Portfolio';
+ navActive('');
+ document.title=data.name+' — Portfolio';
  const featured=data.projects.filter(p=>p.featured);
- const initial=featured[featureIndex%Math.max(1,featured.length)];
- draw((initial?'<section class="hero" aria-label="Featured projects"><div id="hero-image" class="hero-image"></div><div class="hero-shade"></div><button class="arrow prev" aria-label="Previous featured project">'+icon('left')+'</button><div class="hero-copy"><div class="eyebrow" id="hero-category"></div><h1 id="hero-title"></h1><p id="hero-description"></p><div class="hero-actions"><a class="button primary" id="hero-open">'+icon('right')+'View project</a><a class="button secondary" href="#/work/all">'+icon('cube')+'Explore work</a></div></div><button class="arrow next" aria-label="Next featured project">'+icon('right')+'</button><div class="dots" id="dots" aria-label="Choose featured project"></div>'+(data.demo?'<div class="hero-credit">PORTFOLIO PREVIEW · DEMO ART</div>':'')+'</section>':'<section class="page-wrap"><h1>'+esc(data.name)+'</h1><p>'+esc(data.about)+'</p><a class="button primary" href="#/work/all">Explore work</a></section>')+
- '<section class="categories" aria-label="Portfolio categories"><div class="category-grid">'+data.categories.map(c=>'<a class="category-card" href="'+categoryURL(c.id)+'">'+art(c)+'<span class="card-shade"></span>'+(c.id==='video'?'<span class="video-play">'+icon('play')+'</span>':'')+'<span class="card-label">'+icon(c.icon)+esc(c.label)+'<span class="category-count">'+data.projects.filter(p=>p.category===c.id).length+'</span></span></a>').join('')+'</div></section>');
- if(!initial)return;
- function render(){const p=featured[featureIndex];$('#hero-image').style.backgroundImage='url("'+projectImage(p)+'")';$('#hero-image').style.backgroundPosition=p.heroPosition||'center';$('#hero-category').textContent=cat(p.category).label+' / Featured work';$('#hero-title').textContent=p.title;$('#hero-description').textContent=p.description;$('#hero-open').href=projectURL(p.id);$('#dots').innerHTML=featured.map((f,i)=>'<button class="dot '+(i===featureIndex?'active':'')+'" aria-label="Show '+esc(f.title)+'" aria-current="'+(i===featureIndex?'true':'false')+'" data-index="'+i+'"></button>').join('');$$('#dots button').forEach(b=>b.onclick=()=>{featureIndex=Number(b.dataset.index);render()})}
- const move=n=>{featureIndex=(featureIndex+n+featured.length)%featured.length;render()};
- $('.prev').onclick=()=>move(-1);$('.next').onclick=()=>move(1);$('.hero').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});render();
+ featureIndex=featured.length?featureIndex%featured.length:0;
+ const controls=featured.length>1;
+ const role=data.role||'Digital Artist';
+ const tools=(data.skills||[]).map(softwareBadge).join('');
+ const cv=data.cv?'<a class="button primary hero-cv" href="'+esc(data.cv)+'" download>'+icon('download')+'Download CV</a>':'';
+ draw(
+  '<section class="hero hero-profile" aria-label="Artist introduction and featured work">'+
+   '<div id="hero-image" class="hero-image"></div><div class="hero-shade"></div>'+
+   (controls?'<button class="arrow prev" aria-label="Previous featured project">'+icon('left')+'</button>':'')+
+   '<div class="hero-copy">'+
+    '<p class="eyebrow hero-role">'+esc(role)+'</p>'+
+    '<h1 id="hero-title">'+esc(data.name)+'</h1>'+
+    '<p class="hero-intro">'+esc(data.intro||data.about||'')+'</p>'+
+    (tools?'<div class="hero-tools" aria-label="Software">'+tools+'</div>':'')+
+    (cv?'<div class="hero-actions">'+cv+'</div>':'')+
+   '</div>'+
+   (controls?'<button class="arrow next" aria-label="Next featured project">'+icon('right')+'</button><div class="dots" id="dots" aria-label="Choose featured project"></div>':'')+
+   (featured.length?'<a class="hero-feature" id="hero-open"><span class="hero-feature-meta"><span id="hero-category"></span><strong id="hero-project-title"></strong></span>'+icon('right')+'</a>':'')+
+   (data.demo?'<div class="hero-credit">PORTFOLIO PREVIEW · DEMO ART</div>':'')+
+  '</section>'+
+  '<section class="categories" aria-label="Portfolio categories"><div class="category-grid">'+data.categories.map(c=>'<a class="category-card" href="'+categoryURL(c.id)+'">'+art(c)+'<span class="card-shade"></span>'+(c.id==='video'?'<span class="video-play">'+icon('play')+'</span>':'')+'<span class="card-label">'+icon(c.icon)+esc(c.label)+'<span class="category-count">'+data.projects.filter(p=>p.category===c.id).length+'</span></span></a>').join('')+'</div></section>'
+ );
+ const background=$('#hero-image');
+ if(!featured.length){
+  background.style.backgroundImage='url("assets/hero.webp")';
+  return;
+ }
+ function render(){
+  const p=featured[featureIndex];
+  background.style.backgroundImage='url("'+projectImage(p)+'")';
+  background.style.backgroundPosition=p.heroPosition||'center';
+  $('#hero-category').textContent=cat(p.category)?.label||'Featured work';
+  $('#hero-project-title').textContent=p.title;
+  $('#hero-open').href=projectURL(p.id);
+  if(!controls)return;
+  $('#dots').innerHTML=featured.map((f,i)=>'<button class="dot '+(i===featureIndex?'active':'')+'" aria-label="Show '+esc(f.title)+'" aria-current="'+(i===featureIndex?'true':'false')+'" data-index="'+i+'"></button>').join('');
+  $$('#dots button').forEach(b=>b.onclick=()=>{featureIndex=Number(b.dataset.index);render()});
+ }
+ function move(n){
+  featureIndex=(featureIndex+n+featured.length)%featured.length;
+  render();
+ }
+ if(controls){
+  $('.prev').onclick=()=>move(-1);
+  $('.next').onclick=()=>move(1);
+  $('.hero').addEventListener('keydown',e=>{
+   if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}
+   if(e.key==='ArrowRight'){e.preventDefault();move(1)}
+  });
+ }
+ render();
 }
 function card(p){return '<a class="gallery-card" href="'+projectURL(p.id)+'"><span class="gallery-visual"><img src="'+esc(projectImage(p))+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">'+(p.model||p.video?'<span class="type-icon">'+icon(p.model?'cube':'play')+'</span>':'')+'</span><div class="gallery-meta"><div><h2>'+esc(p.title)+'</h2><p>'+esc(p.tools||cat(p.category)?.label||'')+'</p></div>'+icon('right')+'</div></a>'}
 function gallery(id){

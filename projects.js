@@ -1,6 +1,9 @@
 // Edit this file only to add content. Each id must be unique.
 window.PORTFOLIO = {
- name: "Digital Artist", mark:"N", email:"", artstation:"", linkedin:"", cv:"", photo:"",
+ name: "Artist Name",
+ role: "Digital Artist",
+ intro: "3D modelling, game environments, concept art and visual storytelling.",
+ mark:"N", email:"", artstation:"", linkedin:"", cv:"", photo:"",
  about: "A multidisciplinary digital artist portfolio, with a focus on 3D modelling, game environments, concept art and visual storytelling. This preview will be personalized with the artist’s actual biography and projects.",
  skills:["Maya","Unreal Engine","Premiere Pro"],
  demo:true,
