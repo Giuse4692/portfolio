@@ -110,31 +110,162 @@ function home(){
  }
  render();
 }
-function card(p){return '<a class="gallery-card" href="'+projectURL(p.id)+'"><span class="gallery-visual"><img src="'+esc(projectImage(p))+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">'+(p.model||p.video?'<span class="type-icon">'+icon(p.model?'cube':'play')+'</span>':'')+'</span><div class="gallery-meta"><div><h2>'+esc(p.title)+'</h2><p>'+esc(p.tools||cat(p.category)?.label||'')+'</p></div>'+icon('right')+'</div></a>'}
-function gallery(id){
- const all=id==='all', c=all?null:cat(id);if(!all&&!c)return notFound();
- navActive(id);const title=all?'All work':c.label;document.title=title+' — '+data.name;
- const list=data.projects.filter(p=>all||p.category===id);
- draw('<section class="page-wrap">'+crumbs([{label:title}])+'<div class="gallery-head"><div><h1>'+esc(title)+'</h1><p>'+esc(all?'Selected projects across all disciplines.':c.description)+'</p></div><div class="gallery-controls"><label class="search">'+icon('search')+'<input type="search" id="search-projects" aria-label="Search projects" placeholder="Search projects"></label><select id="sort-projects" aria-label="Sort projects"><option value="curated">Featured first</option><option value="az">Title A–Z</option><option value="new">Newest first</option></select></div></div><div class="gallery-tabs" aria-label="Work categories">'+[{id:'all',label:'All work'},...data.categories].map(t=>'<a href="'+categoryURL(t.id)+'" class="'+(id===t.id?'active':'')+'" '+(id===t.id?'aria-current="page"':'')+'>'+esc(t.label)+'</a>').join('')+'</div><div class="gallery-grid" id="gallery-grid"></div><p class="count-line" id="result-count" aria-live="polite"></p></section>');
- function update(){const q=$('#search-projects').value.trim().toLowerCase(),sort=$('#sort-projects').value;let shown=list.filter(p=>[p.title,p.tools,p.description,...(p.tags||[])].join(' ').toLowerCase().includes(q));if(sort==='az')shown.sort((a,b)=>a.title.localeCompare(b.title));else if(sort==='new')shown.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||list.indexOf(b)-list.indexOf(a));else shown.sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));$('#gallery-grid').innerHTML=shown.length?shown.map(card).join(''):'<p class="empty-state">No projects match your search.</p>';$('#result-count').textContent=shown.length+' '+(shown.length===1?'project':'projects')+(shown.length!==list.length?' / '+list.length:'');}
- $('#search-projects').oninput=update;$('#sort-projects').onchange=update;update();
+const selectedURL=(category,id)=>categoryURL(category)+'/'+encodeURIComponent(id);
+
+function projectCard(p,category){
+ return '<a class="work-item" href="'+selectedURL(category,p.id)+'" data-project-id="'+esc(p.id)+'">'+
+  '<span class="work-item-image"><img src="'+esc(projectImage(p))+'" alt="" loading="lazy" decoding="async">'+
+   (p.video||p.model?'<span class="work-item-type">'+icon(p.video?'play':'cube')+'</span>':'')+
+  '</span><span class="work-item-title">'+esc(p.title)+'</span></a>';
 }
+
+function gallery(id,requested){
+ const all=id==='all', c=all?null:cat(id);
+ if(!all&&!c)return notFound();
+ navActive(id);
+ const title=all?'All work':c.label;
+ const list=data.projects.filter(p=>all||p.category===id);
+ const first=list.find(p=>p.id===requested)||list.find(p=>p.featured)||list[0];
+ document.title=title+' — '+data.name;
+ draw('<section class="page-wrap work-page">'+
+   '<header class="work-heading"><h1>'+esc(title)+'</h1><p>'+esc(all?'Selected projects across all disciplines.':c.description)+'</p></header>'+
+   (list.length?'<div class="work-layout">'+
+      '<article class="work-preview" id="work-preview" aria-label="Selected project"></article>'+
+      '<aside class="work-sidebar" aria-label="Projects"><div class="work-list-heading"><h2>Projects</h2><span>'+list.length+'</span></div>'+
+      '<div class="work-list" id="work-list">'+list.map(p=>projectCard(p,id)).join('')+'</div></aside></div>'
+    :'<p class="empty-state">No projects in this category yet.</p>')+
+  '</section>');
+ if(!first)return;
+ const cards=$$('#work-list [data-project-id]');
+ let selected;
+ function select(p,updateURL){
+  if(selected===p.id)return;
+  selected=p.id;
+  activeProject=p;
+  cards.forEach(a=>{
+   const current=a.dataset.projectId===p.id;
+   a.classList.toggle('active',current);
+   if(current)a.setAttribute('aria-current','true');
+   else a.removeAttribute('aria-current');
+  });
+  document.title=p.title+' — '+data.name;
+  if(updateURL){
+   // Replace the current category URL, rather than adding one history entry per click.
+   // Shared links and refresh still open the selected project.
+   history.replaceState(history.state,'',selectedURL(id,p.id));
+   activeRoute=location.hash;
+  }
+  renderPreview(p);
+ }
+ cards.forEach(a=>a.addEventListener('click',e=>{
+  if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+  const p=list.find(item=>item.id===a.dataset.projectId);
+  if(!p)return;
+  e.preventDefault();
+  select(p,true);
+ }));
+ select(first,false);
+}
+
 let viewerPromise;
-function loadViewer(){if(customElements.get('model-viewer'))return Promise.resolve();if(!viewerPromise)viewerPromise=new Promise((resolve,reject)=>{let script=document.createElement('script');script.type='module';script.src='https://unpkg.com/@google/model-viewer@4.1.0/dist/model-viewer.min.js';let timer=setTimeout(()=>{viewerPromise=null;reject(new Error('Viewer timeout'))},12000);script.onerror=()=>{clearTimeout(timer);viewerPromise=null;reject(new Error('Viewer unavailable'))};script.onload=()=>customElements.whenDefined('model-viewer').then(()=>{clearTimeout(timer);resolve()});document.head.append(script)});return viewerPromise}
+function loadViewer(){
+ if(customElements.get('model-viewer'))return Promise.resolve();
+ if(viewerPromise)return viewerPromise;
+ viewerPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.type='module';
+  script.src='https://unpkg.com/@google/model-viewer@4.1.0/dist/model-viewer.min.js';
+  const timer=setTimeout(()=>{script.remove();reject(new Error('Viewer timeout'))},12000);
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Viewer unavailable'))};
+  script.onload=()=>customElements.whenDefined('model-viewer').then(()=>{clearTimeout(timer);resolve()});
+  document.head.append(script);
+ }).catch(error=>{viewerPromise=null;throw error});
+ return viewerPromise;
+}
+
+function renderPreview(p){
+ const preview=$('#work-preview');
+ const previousVideo=preview.querySelector('video');
+ if(previousVideo)previousVideo.pause();
+ const images=[{src:projectImage(p),caption:p.title},...(p.gallery||[]).map(g=>typeof g==='string'?{src:g,caption:''}:g).filter(g=>g&&g.src)];
+ let index=0,mode=p.video?'video':'images';
+ const modes=[{id:'images',label:'Images',ic:'pen'},...(p.video?[{id:'video',label:'Video',ic:'play'}]:[]),...(p.model?[{id:'model',label:'3D model',ic:'cube'}]:[])];
+ preview.innerHTML=
+  (modes.length>1?'<div class="work-media-tabs" aria-label="Media type">'+modes.map(m=>'<button type="button" class="work-media-tab" data-media-mode="'+m.id+'" aria-pressed="false">'+icon(m.ic)+esc(m.label)+'</button>').join('')+'</div>':'')+
+  '<div id="work-media"></div>'+
+  '<div class="work-project-info"><h2>'+esc(p.title)+'</h2>'+
+   (p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+
+   (p.description?'<p class="work-description">'+esc(p.description)+'</p>':'')+
+   (p.role||p.date?'<dl class="work-facts">'+(p.role?'<div><dt>My contribution</dt><dd>'+esc(p.role)+'</dd></div>':'')+(p.date?'<div><dt>Year</dt><dd>'+esc(String(p.date).slice(0,4))+'</dd></div>':'')+'</dl>':'')+
+   (p.demo?'<p class="notice">Demo artwork · replace with actual work.</p>':'')+
+  '</div>';
+ const media=$('#work-media');
+ const tabs=$$('#work-preview [data-media-mode]');
+ function updateTabs(){
+  tabs.forEach(b=>{
+   const active=b.dataset.mediaMode===mode;
+   b.classList.toggle('active',active);
+   b.setAttribute('aria-pressed',String(active));
+  });
+ }
+ function showImage(){
+  const item=images[index];
+  media.innerHTML='<div class="work-media-frame"><img id="work-image" src="'+esc(item.src)+'" alt="'+esc(item.caption||p.title)+'" decoding="async">'+
+   '<button class="work-expand" id="work-expand" aria-label="View full size" title="View full size">'+icon('expand')+'</button>'+
+   (images.length>1?'<button class="work-image-arrow work-image-prev" id="work-prev" aria-label="Previous image">'+icon('left')+'</button><button class="work-image-arrow work-image-next" id="work-next" aria-label="Next image">'+icon('right')+'</button>':'')+
+   '</div>'+
+   (images.length>1?'<div class="work-image-caption"><span>'+esc(item.caption||p.title)+'</span><span>'+ (index+1)+' / '+images.length+'</span></div>':'');
+  $('#work-expand').onclick=()=>openLightbox(images,index);
+  if(images.length>1){
+   // Update the image in place; keep the controls and keyboard focus.
+   function step(delta){
+    index=(index+delta+images.length)%images.length;
+    const next=images[index],img=$('#work-image');
+    img.src=next.src;
+    img.alt=next.caption||p.title;
+    $('.work-image-caption span:first-child').textContent=next.caption||p.title;
+    $('.work-image-caption span:last-child').textContent=(index+1)+' / '+images.length;
+   }
+   $('#work-prev').onclick=()=>step(-1);
+   $('#work-next').onclick=()=>step(1);
+  }
+ }
+ async function showModel(){
+  media.innerHTML='<div class="work-media-frame work-model-frame" id="inline-model"><p class="work-loading">Loading 3D model…</p></div>';
+  const shell=$('#inline-model');
+  const fallback=()=>{shell.innerHTML='<p class="work-loading">The 3D viewer could not load. <a class="text-btn" href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'};
+  try{
+   await loadViewer();
+   if(!shell.isConnected||mode!=='model'||activeProject!==p)return;
+   shell.innerHTML='<model-viewer src="'+esc(p.model)+'" alt="'+esc(p.title)+'" camera-controls shadow-intensity="1" exposure="1" touch-action="pan-y"></model-viewer>';
+   shell.querySelector('model-viewer').addEventListener('error',fallback);
+  }catch(e){if(shell.isConnected&&mode==='model'&&activeProject===p)fallback()}
+ }
+ function showMode(){
+  const old=media.querySelector('video');
+  if(old)old.pause();
+  updateTabs();
+  if(mode==='video'){
+   media.innerHTML='<div class="work-media-frame"><video controls playsinline preload="none" poster="'+esc(projectImage(p))+'" src="'+esc(p.video)+'">Your browser does not support video.</video></div>';
+  }else if(mode==='model'){
+   showModel();
+  }else{
+   showImage();
+  }
+ }
+ tabs.forEach(b=>b.onclick=()=>{
+  if(mode===b.dataset.mediaMode)return;
+  mode=b.dataset.mediaMode;
+  showMode();
+ });
+ showMode();
+}
+
+// Legacy featured links remain shareable; they open the new category view.
 function project(id){
- const p=data.projects.find(x=>x.id===id);if(!p)return notFound();activeProject=p;const c=cat(p.category);navActive(p.category);document.title=p.title+' — '+data.name;
- const galleryImages=(p.gallery||[]).map(g=>typeof g==='string'?{src:g,caption:''}:g).filter(g=>g.src);
- const images=[{src:projectImage(p),caption:p.title},...galleryImages];
- const siblings=data.projects.filter(x=>x.category===p.category&&x.id!==p.id);
- const related=siblings.slice(0,3);
- draw('<article class="page-wrap">'+crumbs([{label:c.label,url:categoryURL(c.id)},{label:p.title}])+'<header class="project-head"><div><p class="eyebrow">'+esc(c.label)+'</p><h1>'+esc(p.title)+'</h1><p class="project-description">'+esc(p.description)+'</p></div><div class="project-facts">'+(p.tools?'<div><span class="fact-label">Discipline / tools</span><span class="fact-value">'+esc(p.tools)+'</span></div>':'')+(p.role?'<div><span class="fact-label">My contribution</span><span class="fact-value">'+esc(p.role)+'</span></div>':'')+(p.date?'<div><span class="fact-label">Year</span><span class="fact-value">'+esc(p.date.slice(0,4))+'</span></div>':'')+(p.demo?'<p class="notice">Demo artwork · replace with actual work.</p>':'')+'</div></header>'+
- (p.video?'<video class="project-video" controls playsinline preload="metadata" poster="'+esc(projectImage(p))+'" src="'+esc(p.video)+'">Your browser does not support video.</video>':'<div class="media-frame"><img class="feature-media" src="'+esc(projectImage(p))+'" alt="'+esc(p.title)+'" data-image-index="0"><button class="image-expand" data-image-index="0">'+icon('expand')+'Full size</button></div>')+
- (p.model?'<div class="media-heading"><h2>Interactive 3D model</h2><span>GLB</span></div><div class="model-shell" id="model-shell"><div class="model-start"><button class="button primary" id="load-model">'+icon('cube')+'Load 3D model</button><p>Rotate, zoom and inspect the asset in your browser.</p></div></div>':'')+
- (galleryImages.length?'<div class="media-heading"><h2>Project breakdown</h2><span>'+galleryImages.length+' images</span></div><div class="project-gallery">'+galleryImages.map((g,i)=>'<button class="gallery-image" data-image-index="'+(i+1)+'"><img loading="lazy" src="'+esc(g.src)+'" alt="'+esc(g.caption||p.title)+'">'+(g.caption?'<span>'+esc(g.caption)+'</span>':'')+'</button>').join('')+'</div>':'')+
- (related.length?'<section class="related"><div class="media-heading"><h2>More '+esc(c.label)+'</h2><a class="text-btn" href="'+categoryURL(c.id)+'">View all</a></div><div class="gallery-grid">'+related.map(card).join('')+'</div></section>':'')+
- '<div class="project-end"><a href="'+categoryURL(c.id)+'">'+icon('left')+' Back to '+esc(c.label)+'</a><a href="#/work/all">All projects '+icon('right')+'</a></div></article>');
- $$('[data-image-index]').forEach(b=>b.onclick=()=>openLightbox(images,Number(b.dataset.imageIndex)));
- if(p.model)$('#load-model').onclick=async()=>{const shell=$('#model-shell');shell.innerHTML='<p class="notice">Loading interactive model…</p>';try{await loadViewer();if(!shell.isConnected)return;shell.innerHTML='<model-viewer src="'+esc(p.model)+'" alt="'+esc(p.title)+'" camera-controls auto-rotate shadow-intensity="1" exposure="1" touch-action="pan-y"></model-viewer>';shell.querySelector('model-viewer').addEventListener('error',()=>{shell.innerHTML='<p class="notice">Model could not load. <a href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'})}catch(e){if(shell.isConnected)shell.innerHTML='<p class="notice">Viewer could not load. <a href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'}};
+ const p=data.projects.find(item=>item.id===id);
+ if(!p)return notFound();
+ gallery(p.category,p.id);
 }
 function profileEntries(items){
  return (items||[]).filter(item=>item&&item.title).map(item=>
@@ -225,6 +356,6 @@ function openLightbox(images,index){imageList=images;imageIndex=index;lightboxFo
 function stepImage(n){imageIndex=(imageIndex+n+imageList.length)%imageList.length;displayLightbox()}
 $('.lightbox-prev').onclick=()=>stepImage(-1);$('.lightbox-next').onclick=()=>stepImage(1);$('.lightbox-close').onclick=()=>lightbox.close();lightbox.onclick=e=>{if(e.target===lightbox)lightbox.close()};lightbox.onclose=()=>{document.body.classList.remove('modal-open');lightboxFocus?.focus()};
 lightbox.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')stepImage(-1);if(e.key==='ArrowRight')stepImage(1)});
-function route(){if(lightbox.open)lightbox.close();activeProject=null;const raw=location.hash.replace(/^#\/?/,'');let parts;try{parts=raw.split('/').filter(Boolean).map(decodeURIComponent)}catch(e){parts=['invalid']}const name=parts[0]||'home';if(name==='home')home();else if(name==='work')gallery(parts[1]||'all');else if(name==='project')project(parts[1]);else if(name==='about'||name==='contact')about();else notFound();if(activeRoute!==location.hash){window.scrollTo(0,0);routeView.focus({preventScroll:true});activeRoute=location.hash}}
+function route(){if(lightbox.open)lightbox.close();activeProject=null;const raw=location.hash.replace(/^#\/?/,'');let parts;try{parts=raw.split('/').filter(Boolean).map(decodeURIComponent)}catch(e){parts=['invalid']}const name=parts[0]||'home';if(name==='home')home();else if(name==='work')gallery(parts[1]||'all',parts[2]);else if(name==='project')project(parts[1]);else if(name==='about'||name==='contact')about();else notFound();if(activeRoute!==location.hash){window.scrollTo(0,0);routeView.focus({preventScroll:true});activeRoute=location.hash}}
 window.addEventListener('hashchange',route);route();
 })();
