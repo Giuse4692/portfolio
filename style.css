@@ -93,3 +93,59 @@ body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;min-width:0
  .hero-profile .dots{bottom:11px}
  .hero-profile .hero-credit{display:none}
 }
+
+/* About & Contact: one page, independent from the artwork homepage. */
+.profile-page{max-width:1160px;padding-top:48px;padding-bottom:80px}
+.profile-page h1{font-size:clamp(34px,4vw,56px);line-height:1.13;letter-spacing:-.05em;font-weight:650;margin:0 0 32px}
+.profile-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);grid-template-areas:"identity contact" "details contact";column-gap:clamp(28px,5vw,68px);row-gap:25px;align-items:start}
+.profile-identity{grid-area:identity;display:flex;align-items:center;gap:22px;min-width:0}
+.profile-portrait{width:98px;height:98px;object-fit:cover;flex:none;border:1px solid #ffffff24;border-radius:12px;background:#171820}
+.profile-identity h2{font-size:clamp(26px,3vw,37px);letter-spacing:-.04em;line-height:1.1;margin:0 0 7px;overflow-wrap:anywhere}
+.profile-identity p{font-size:15px;color:var(--accent);margin:0}
+.profile-details{grid-area:details;min-width:0}
+.profile-section{padding:22px 0;border-top:1px solid var(--line)}
+.profile-section h3{font-size:16px;font-weight:650;margin:0 0 14px;letter-spacing:-.015em}
+.profile-bio{font-size:15px;line-height:1.75;color:#bdb9c9;margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.profile-entries{list-style:none;padding:0;margin:0;display:grid;gap:13px}
+.profile-entries+.profile-entries{margin-top:13px}
+.profile-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.profile-entry>div{display:grid;gap:3px;min-width:0}
+.profile-entry strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.profile-entry span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.profile-entry .profile-period{text-align:right;flex-shrink:0;max-width:40%}
+.profile-tools{display:flex;flex-wrap:wrap;gap:10px}
+.profile-tools .hero-tool{border:1px solid #ffffff1d;border-radius:7px;background:#111219;padding:7px 10px;font-size:13px}
+.profile-contact-panel{grid-area:contact;scroll-margin-top:100px;padding:27px;border:1px solid #b4a1f72c;border-radius:13px;background:#15151d;min-width:0}
+.profile-contact-panel h2{font-size:26px;font-weight:650;letter-spacing:-.035em;margin:0 0 6px}
+.profile-contact-intro{font-size:14px;color:#aca7b9;margin:0 0 20px}
+.profile-contact-list{display:grid;margin-bottom:18px;border-top:1px solid var(--line)}
+.profile-contact-row{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);min-width:0}
+.profile-contact-row>.icon,.profile-email a>.icon{color:#c9b9f4;width:21px;height:21px}
+.profile-contact-row>.icon:last-child{width:16px;height:16px;margin-left:auto}
+.profile-contact-row[href]:hover,.profile-email a:hover{color:var(--accent)}
+.profile-contact-text{display:grid;gap:4px;flex:1;min-width:0}
+.profile-contact-text strong{font-size:13px;font-weight:600;color:#e8e4ef}
+.profile-contact-text>span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.profile-contact-text .profile-email-address{font-size:14px;color:#eee9f7;user-select:all;overflow-wrap:anywhere}
+.profile-email>a{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.copy-email{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid #ffffff22;border-radius:7px;background:#ffffff08;color:#d3c5f8}
+.copy-email:hover{background:#b4a1f71f;border-color:#b4a1f77a}
+.copy-email .icon{width:17px;height:17px}
+.copy-status{margin:0;font-size:12px;color:var(--accent)}
+.copy-status:not(:empty){margin-bottom:14px}
+.profile-cv{width:100%;border-radius:8px;min-width:0;justify-content:center;padding:12px 16px}
+.profile-contact-panel .unavailable{opacity:.55}
+.profile-cv.unavailable{border-color:#ffffff20;background:#ffffff06;cursor:default}
+footer{gap:16px;flex-wrap:wrap}
+footer a{overflow-wrap:anywhere}
+@media(max-width:720px){
+ .profile-page{padding:28px 20px 48px}
+ .profile-page h1{margin-bottom:25px}
+ .profile-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"identity" "contact" "details";gap:22px}
+ .profile-portrait{width:76px;height:76px}
+ .profile-identity{gap:16px}
+ .profile-contact-panel{padding:20px}
+ .profile-contact-panel h2{font-size:24px}
+ .profile-section{padding:18px 0}
+ .profile-tools{gap:8px}
+}

@@ -12,6 +12,7 @@ const icons={
  home:'<path d="m2 11 10-9 10 9M5 9v12h14V9M9 21v-8h6v8"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
  expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',link:'<path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6"/>'
 };
+icons.copy='<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icon=name=>'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+(icons[name]||'')+'</svg></span>';
 const cat=id=>data.categories.find(c=>c.id===id);
@@ -21,12 +22,22 @@ const projectImage=p=>p.image||cat(p.category)?.image||'assets/hero.webp';
 const routeView=$('#main');
 let featureIndex=0, activeRoute='', activeProject=null, imageList=[], imageIndex=0, lightboxFocus;
 function navItem(label,url,ic,key){return '<a class="nav-link" data-nav="'+esc(key)+'" href="'+url+'">'+icon(ic)+esc(label)+'</a>'}
-$('#nav').innerHTML=data.categories.map(c=>navItem(c.label,categoryURL(c.id),c.icon,c.id)).join('')+navItem('About','#/about','user','about')+navItem('Contact','#/contact','mail','contact');
+$('#nav').innerHTML=data.categories.map(c=>navItem(c.label,categoryURL(c.id),c.icon,c.id)).join('')+navItem('About & Contact','#/about','user','about');
 $('.mark').textContent=data.mark||'N';
 $('.brand').insertAdjacentHTML('beforeend',
  '<span class="brand-identity"><span class="brand-name">'+esc(data.name)+'</span><span class="brand-role">'+esc(data.role||'Digital Artist')+'</span></span>');
 $('.brand').setAttribute('aria-label', data.name+' — Portfolio home');
 $('#footer-name').textContent=data.name+(data.demo?' · Portfolio preview':' · Portfolio');
+const footerContact=$('footer a');
+if(footerContact){
+ if(data.email){
+  footerContact.textContent=data.email;
+  footerContact.href='mailto:'+data.email;
+ }else{
+  footerContact.textContent='About & Contact';
+  footerContact.href='#/about';
+ }
+}
 $('.skip').addEventListener('click',e=>{e.preventDefault();routeView.focus()});
 function navActive(key){$$('[data-nav]').forEach(a=>{const on=a.dataset.nav===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function crumbs(items){return '<div class="crumbs"><a href="#/">Home</a>'+items.map((item,i)=>icon('right')+(item.url?'<a href="'+esc(item.url)+'">'+esc(item.label)+'</a>':'<span>'+esc(item.label)+'</span>')).join('')+'</div>'}
@@ -125,16 +136,88 @@ function project(id){
  $$('[data-image-index]').forEach(b=>b.onclick=()=>openLightbox(images,Number(b.dataset.imageIndex)));
  if(p.model)$('#load-model').onclick=async()=>{const shell=$('#model-shell');shell.innerHTML='<p class="notice">Loading interactive model…</p>';try{await loadViewer();if(!shell.isConnected)return;shell.innerHTML='<model-viewer src="'+esc(p.model)+'" alt="'+esc(p.title)+'" camera-controls auto-rotate shadow-intensity="1" exposure="1" touch-action="pan-y"></model-viewer>';shell.querySelector('model-viewer').addEventListener('error',()=>{shell.innerHTML='<p class="notice">Model could not load. <a href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'})}catch(e){if(shell.isConnected)shell.innerHTML='<p class="notice">Viewer could not load. <a href="'+esc(p.model)+'" download>Download the GLB model.</a></p>'}};
 }
-function contacts(){
- return [
- ...(data.email?[{label:'Email',value:data.email,url:'mailto:'+data.email,icon:'mail'}]:[]),
- ...(data.artstation?[{label:'ArtStation',value:'View profile',url:data.artstation,icon:'link'}]:[]),
- ...(data.linkedin?[{label:'LinkedIn',value:'Connect professionally',url:data.linkedin,icon:'user'}]:[]),
- ...(data.cv?[{label:'CV / Résumé',value:'Download PDF',url:data.cv,icon:'download',download:true}]:[])
- ];
+function profileEntries(items){
+ return (items||[]).filter(item=>item&&item.title).map(item=>
+  '<li class="profile-entry"><div><strong>'+esc(item.title)+'</strong>'+
+  (item.detail?'<span>'+esc(item.detail)+'</span>':'')+'</div>'+
+  (item.period?'<span class="profile-period">'+esc(item.period)+'</span>':'')+'</li>'
+ ).join('');
 }
-function about(){navActive('about');document.title='About — '+data.name;const links=contacts();draw('<section class="page-wrap info-page">'+crumbs([{label:'About'}])+'<div class="info-grid"><div><h1>About '+esc(data.name)+'</h1><p class="intro">'+esc(data.about)+'</p><h2 class="subhead">Tools & skills</h2><div class="skills-list">'+(data.skills||[]).map(s=>'<span class="skill">'+esc(s)+'</span>').join('')+'</div><div class="hero-actions" style="margin-top:30px"><a class="button primary" href="#/work/all">Explore work</a><a class="button secondary" href="#/contact">Contact</a></div></div><div>'+ (data.photo?'<img class="profile-photo" src="'+esc(data.photo)+'" alt="'+esc(data.name)+'">':'')+'<div class="info-panel"><p class="eyebrow">Portfolio disciplines</p>'+data.categories.map(c=>'<a href="'+categoryURL(c.id)+'">'+icon(c.icon)+esc(c.label)+icon('right')+'</a>').join('')+(links.find(x=>x.download)?'<a href="'+esc(data.cv)+'" download>'+icon('download')+'Download CV'+icon('right')+'</a>':'')+'</div></div></div></section>')}
-function contact(){navActive('contact');document.title='Contact — '+data.name;const links=contacts();draw('<section class="page-wrap info-page">'+crumbs([{label:'Contact'}])+'<h1>Let’s get in touch.</h1><p class="intro">'+(links.length?'For project enquiries, collaborations or career opportunities.':'Contact details and professional links will be added when the portfolio is personalized.')+'</p><div class="contact-list">'+links.map(l=>'<a class="contact-link" href="'+esc(l.url)+'" '+(l.download?'download':'')+'>'+icon(l.icon)+'<span>'+esc(l.label)+'<small>'+esc(l.value)+'</small></span>'+icon('right')+'</a>').join('')+'</div><a class="button secondary" href="#/work/all">View portfolio</a></section>')}
+function profileContactRow(label,url,description,ic){
+ if(!url&&!data.demo)return '';
+ const content=icon(ic)+'<span class="profile-contact-text"><strong>'+esc(label)+'</strong><span>'+esc(url?description:'Not added yet')+'</span></span>';
+ return url
+  ?'<a class="profile-contact-row" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+content+icon('link')+'</a>'
+  :'<div class="profile-contact-row unavailable">'+content+'</div>';
+}
+async function copyEmail(){
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  try{await navigator.clipboard.writeText(data.email);return true}catch(e){}
+ }
+ const field=document.createElement('textarea');
+ field.value=data.email;
+ field.setAttribute('readonly','');
+ field.style.position='fixed';
+ field.style.opacity='0';
+ document.body.appendChild(field);
+ field.select();
+ let copied=false;
+ try{copied=document.execCommand('copy')}catch(e){}
+ field.remove();
+ return copied;
+}
+function about(){
+ navActive('about');
+ document.title='About & Contact — '+data.name;
+ const education=profileEntries(data.education);
+ const experience=profileEntries(data.experience);
+ const skills=(data.skills||[]).map(softwareBadge).join('');
+ const email=data.email
+  ?'<div class="profile-contact-row profile-email">'+
+   '<a href="mailto:'+esc(data.email)+'">'+icon('mail')+
+    '<span class="profile-contact-text"><strong>Email</strong><span class="profile-email-address">'+esc(data.email)+'</span></span></a>'+
+   '<button class="copy-email" id="copy-email" aria-label="Copy email address" title="Copy email address">'+icon('copy')+'</button></div>'
+  :'<div class="profile-contact-row unavailable">'+icon('mail')+'<span class="profile-contact-text"><strong>Email</strong><span>Not added yet</span></span></div>';
+ const cv=data.cv
+  ?'<a class="button primary profile-cv" href="'+esc(data.cv)+'" download>'+icon('download')+'Download CV</a>'
+  :(data.demo?'<span class="button profile-cv unavailable" aria-disabled="true">'+icon('download')+'CV not added yet</span>':'');
+ draw(
+  '<section class="page-wrap profile-page">'+crumbs([{label:'About & Contact'}])+
+   '<h1>About &amp; Contact</h1>'+
+   '<div class="profile-layout">'+
+    '<div class="profile-identity">'+
+     (data.photo?'<img class="profile-portrait" src="'+esc(data.photo)+'" alt="'+esc(data.name)+'">':'')+
+     '<div><h2>'+esc(data.name)+'</h2><p>'+esc(data.role||'Digital Artist')+'</p></div>'+
+    '</div>'+
+    '<div class="profile-details">'+
+     (data.about?'<section class="profile-section"><h3>About me</h3><p class="profile-bio">'+esc(data.about)+'</p></section>':'')+
+     ((education||experience)?'<section class="profile-section"><h3>Education &amp; Experience</h3>'+
+       (education?'<ul class="profile-entries">'+education+'</ul>':'')+
+       (experience?'<ul class="profile-entries">'+experience+'</ul>':'')+'</section>':'')+
+     (skills?'<section class="profile-section"><h3>Software &amp; Skills</h3><div class="profile-tools">'+skills+'</div></section>':'')+
+    '</div>'+
+    '<aside class="profile-contact-panel" id="contact-panel" aria-labelledby="contact-heading">'+
+     '<h2 id="contact-heading">Get in touch</h2>'+
+     '<p class="profile-contact-intro">For job opportunities and collaborations.</p>'+
+     '<div class="profile-contact-list">'+email+
+      profileContactRow('LinkedIn',data.linkedin,'View profile','user')+
+      profileContactRow('ArtStation',data.artstation,'View portfolio','pen')+
+     '</div>'+
+     (data.email?'<p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>':'')+
+     cv+
+    '</aside>'+
+   '</div>'+
+  '</section>'
+ );
+ if(data.email){
+  $('#copy-email').onclick=async()=>{
+   const status=$('#copy-status');
+   let copied=false;
+   try{copied=await copyEmail()}catch(e){}
+   status.textContent=copied?'Email copied.':'Could not copy. Select the email address to copy it.';
+  };
+ }
+}
 function notFound(){navActive('');draw('<section class="page-wrap"><h1>Project not found</h1><a class="button primary" href="#/">Return home</a></section>')}
 const lightbox=$('#lightbox');
 function displayLightbox(){const item=imageList[imageIndex];$('#lightbox-image').src=item.src;$('#lightbox-image').alt=item.caption||'Artwork';$('#lightbox-caption').textContent=item.caption||'';$('.lightbox-prev').hidden=imageList.length<2;$('.lightbox-next').hidden=imageList.length<2}
@@ -142,6 +225,6 @@ function openLightbox(images,index){imageList=images;imageIndex=index;lightboxFo
 function stepImage(n){imageIndex=(imageIndex+n+imageList.length)%imageList.length;displayLightbox()}
 $('.lightbox-prev').onclick=()=>stepImage(-1);$('.lightbox-next').onclick=()=>stepImage(1);$('.lightbox-close').onclick=()=>lightbox.close();lightbox.onclick=e=>{if(e.target===lightbox)lightbox.close()};lightbox.onclose=()=>{document.body.classList.remove('modal-open');lightboxFocus?.focus()};
 lightbox.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')stepImage(-1);if(e.key==='ArrowRight')stepImage(1)});
-function route(){if(lightbox.open)lightbox.close();activeProject=null;const raw=location.hash.replace(/^#\/?/,'');let parts;try{parts=raw.split('/').filter(Boolean).map(decodeURIComponent)}catch(e){parts=['invalid']}const name=parts[0]||'home';if(name==='home')home();else if(name==='work')gallery(parts[1]||'all');else if(name==='project')project(parts[1]);else if(name==='about')about();else if(name==='contact')contact();else notFound();if(activeRoute!==location.hash){window.scrollTo(0,0);routeView.focus({preventScroll:true});activeRoute=location.hash}}
+function route(){if(lightbox.open)lightbox.close();activeProject=null;const raw=location.hash.replace(/^#\/?/,'');let parts;try{parts=raw.split('/').filter(Boolean).map(decodeURIComponent)}catch(e){parts=['invalid']}const name=parts[0]||'home';if(name==='home')home();else if(name==='work')gallery(parts[1]||'all');else if(name==='project')project(parts[1]);else if(name==='about'||name==='contact')about();else notFound();if(activeRoute!==location.hash){window.scrollTo(0,0);routeView.focus({preventScroll:true});activeRoute=location.hash}}
 window.addEventListener('hashchange',route);route();
 })();

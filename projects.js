@@ -5,6 +5,9 @@ window.PORTFOLIO = {
  intro: "3D modelling, game environments, concept art and visual storytelling.",
  mark:"N", email:"", artstation:"", linkedin:"", cv:"", photo:"",
  about: "A multidisciplinary digital artist portfolio, with a focus on 3D modelling, game environments, concept art and visual storytelling. This preview will be personalized with the artist’s actual biography and projects.",
+ // Add the exact course, dates and experience when available.
+ education:[{title:"NABA",detail:"",period:""}],
+ experience:[],
  skills:["Maya","Unreal Engine","Premiere Pro"],
  demo:true,
  categories:[
