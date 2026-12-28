@@ -286,3 +286,22 @@ body.asset-fullscreen-open{overflow:hidden}
  .profile-contact-text>span{overflow-wrap:anywhere}
 }
 @media(prefers-reduced-motion:reduce){.nav-indicator{transition:none}}
+
+/* Configurable portfolio identity and category layout. */
+.category-grid{grid-template-columns:repeat(var(--category-cols,4),minmax(0,1fr))}
+.category-grid[style="--category-cols:1"],.category-grid[style="--category-cols:2"]{max-width:980px;margin-inline:auto}
+.category-grid[style="--category-cols:1"]{max-width:530px}
+.site-header nav.many-categories{overflow-x:auto;justify-content:flex-start;scrollbar-width:none;gap:12px}
+.site-header nav.many-categories .nav-link{flex:none}
+.nav-indicator{background:var(--accent);box-shadow:0 0 11px color-mix(in srgb,var(--accent),transparent 40%)}
+.hero-profile .hero-role,.work-tools,.profile-identity p{color:var(--accent)}
+.work-item.active{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.asset-mode.active{border-color:color-mix(in srgb,var(--accent),transparent 42%);background:color-mix(in srgb,var(--accent),transparent 88%)}
+.mark.has-logo{transform:none;letter-spacing:normal;display:grid;place-items:center}
+.brand-logo-image{display:block;width:40px;height:40px;object-fit:contain}
+.contact-brand-logo{width:24px;height:24px;flex:none;object-fit:contain}
+@media(max-width:720px){
+ .category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .category-grid[style="--category-cols:1"]{grid-template-columns:1fr}
+ .brand-logo-image{width:34px;height:34px}
+}

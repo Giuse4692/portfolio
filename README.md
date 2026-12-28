@@ -1,22 +1,26 @@
-# Digital Artist Portfolio — V2
+# Portfolio — guida rapida
 
-Static website for GitHub Pages with a single-page navigation system. The home, category galleries, project details, About and Contact are different views of the same application. Links use hashes, so direct links work on GitHub Pages without custom server configuration.
+## Aggiornare i contenuti
 
-## Publish
-1. Extract the ZIP.
-2. Open index.html locally to preview the site (the GLB viewer needs an internet connection and works best when hosted).
-3. In the existing GitHub repository, choose Add file > Upload files and upload the CONTENTS of this ZIP, including assets/ and the files at its root.
-4. Commit to main, then wait for GitHub Pages to redeploy. The existing site URL stays the same.
+1. Aprire il portfolio pubblicato e aggiungere `/editor.html` al suo indirizzo.
+2. In **Progetti**, selezionare un progetto o premere **Nuovo**. Compilare il titolo, scegliere la categoria, caricare la copertina e il contenuto richiesto. Descrizione, contributo personale, data e software sono facoltativi.
+3. Per la copertina, l'editor ottimizza le immagini compatibili in WebP e genera una miniatura; la copertina è anche l'anteprima del progetto.
+4. In **Profilo e contatti**, modificare nome, logo, colore accento, descrizione, biografia, formazione, esperienze, software, email, LinkedIn, ArtStation, fotografia e CV. Disattivare "Portfolio dimostrativo" quando si pubblicano i lavori reali.
+5. In **Categorie**, aggiungere, rinominare, riordinare o eliminare categorie, scegliere il visualizzatore (immagini, video oppure 3D), l'icona e la copertina. Eliminando una categoria che contiene progetti, scegliere una categoria di destinazione. Gli ID delle categorie non cambiano durante la rinomina.
+6. Premere **Esporta ZIP**. L'editor non pubblica automaticamente: non ha accesso al repository. Scaricare e conservare il pacchetto.
+7. Estrarre lo ZIP. Nel repository GitHub del portfolio, usare Add file → Upload files. Sovrascrivere `projects.js` nella cartella principale e caricare gli eventuali nuovi file nelle cartelle indicate, mantenendo le sottocartelle `assets/projects`. Non eliminare gli asset già presenti.
+8. Fare Commit changes. Attendere la pubblicazione in GitHub Actions e ricaricare il sito e l'editor. L'editor leggerà i contenuti pubblicati.
 
-## Personalize
-- Open projects.js to change the artist's name, initials (mark), biography, skills and links.
-- The demo flag labels the preview. Keep it true until all sample work has been replaced. Each project also has its own demo flag.
-- Give every project a unique id and choose a category: 3d, game, concept, video. Add as many projects as desired.
-- Set image to a cover image path, e.g. assets/robot.webp. Optional fields: gallery, model, video, role, date (YYYY-MM-DD), tags (array), featured (true/false).
-- Use gallery: [{src:"assets/render.webp",caption:"Final render"}, {src:"assets/wireframe.webp",caption:"Wireframe"}] for different project views. Each opens in a full-screen viewer. Set model:"assets/asset.glb" for the 3D viewer, or video:"assets/reel.mp4" for a playable video.
-- Set the category's image to the artwork you want on the home page.
-- Dates are used for "Newest first"; undated projects are sorted in reverse insertion order. Search matches title, tools, description and tags.
-- Add a CV PDF and links to ArtStation and LinkedIn; empty contact details remain hidden.
-- Never upload private, unpublished or confidential work to a public repo. Optimize images and videos before uploading.
+## Formati
 
-The included images and silent motion previews are generated demonstration material, not the artist's real work. The sample GLB is a simplified original model for testing the 3D viewer, not a reconstruction of its illustrative cover. The GLB viewer loads Google's open-source model-viewer from a CDN only on demand; if unavailable the raw GLB remains downloadable. No backend, paid service or build step.
+- Copertine, foto, concept e render: JPG, PNG, WebP, AVIF o GIF.
+- Video: MP4 (consigliato H.264), WebM.
+- 3D: GLB, preferibilmente con materiali e texture incorporati. Wireframe mostra la geometria triangolata del GLB; esportare il modello con scala, materiali e inquadratura appropriati.
+- CV: PDF. Il download compare quando è disponibile il file.
+- Per il caricamento web su GitHub mantenere ogni file sotto 95 MB; comprimere video e GLB prima di caricarli se necessario.
+
+Non serve alcun abbonamento. Le modifiche nell'editor restano nella sessione corrente; lo ZIP è il modo per salvarle. Non inserire dati privati che non si vuole rendere pubblici. I loghi dei servizi e dei software sono forniti per identificare i profili e gli strumenti utilizzati.
+
+## Aggiornare il codice
+
+`index.html`, `script.js`, `style.css`, `viewer3d.js` ed `editor.html` sono il sito. `projects.js` è il contenuto personalizzabile; non sovrascriverlo quando si installano aggiornamenti al codice, salvo istruzioni esplicite.

@@ -14,18 +14,44 @@ const icons={
 };
 icons.refresh='<path d="M20 11a8 8 0 1 0-2.1 6M20 4v7h-7"/>';
 icons.close='<path d="M6 6l12 12M18 6 6 18"/>';
+icons.image='<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>';
+icons.camera='<rect x="2" y="6" width="20" height="15" rx="2"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>';
+icons.layers='<path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/>';
+icons.folder='<path d="M3 5h7l2 3h9v12H3Z"/>';
+icons.film='<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/>';
 icons.copy='<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-const icon=name=>'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+(icons[name]||'')+'</svg></span>';
+const icon=name=>'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+(icons[name]||icons.folder)+'</svg></span>';
 const cat=id=>data.categories.find(c=>c.id===id);
+const viewerType=c=>['images','video','model'].includes(c?.viewer)?c.viewer:c?.id==='3d'?'model':c?.id==='video'?'video':'images';
+const projectType=p=>viewerType(cat(p.category));
 const categoryURL=id=>'#/work/'+encodeURIComponent(id);
 const projectURL=id=>'#/project/'+encodeURIComponent(id);
 const projectImage=p=>p.image||cat(p.category)?.image||'assets/hero.webp';
 const routeView=$('#main');
 let featureIndex=0, activeRoute='', activeProject=null, imageList=[], imageIndex=0, lightboxFocus;
 function navItem(label,url,ic,key){return '<a class="nav-link" data-nav="'+esc(key)+'" href="'+url+'">'+icon(ic)+esc(label)+'</a>'}
+$('#nav').setAttribute('translate','no');
+$('#nav').classList.toggle('many-categories',data.categories.length>4);
 $('#nav').innerHTML=data.categories.map(c=>navItem(c.label,categoryURL(c.id),c.icon,c.id)).join('')+navItem('About & Contact','#/about','user','about');
 $('.mark').textContent=data.mark||'N';
+const accent=/^#[0-9a-f]{6}$/i.test(data.accent||'')?data.accent:null;
+if(accent&&document.documentElement)document.documentElement.style.setProperty('--accent',accent);
+if(data.logo){
+ $('.mark').innerHTML='<img class="brand-logo-image" src="'+esc(data.logo)+'" alt="">';
+ $('.mark').classList.add('has-logo');
+}
+function setFavicon(){
+ if(!document.head)return;
+ let link=document.querySelector('link[rel="icon"]');
+ if(!link){link=document.createElement('link');link.rel='icon';document.head.appendChild(link);}
+ if(data.logo){link.href=data.logo;link.removeAttribute('type');return;}
+ const mark=esc(String(data.mark||'N').slice(0,3));
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="13" fill="#14151d"/><rect x="1" y="1" width="62" height="62" rx="12" fill="none" stroke="'+(accent||'#b4a1f7')+'" stroke-opacity=".7"/><text x="32" y="45" text-anchor="middle" fill="'+(accent||'#d8c8ff')+'" font-family="Arial,sans-serif" font-size="38" font-weight="800" font-style="italic">'+mark+'</text></svg>';
+ link.type='image/svg+xml';
+ link.href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+setFavicon();
 $('.brand').insertAdjacentHTML('beforeend',
  '<span class="brand-identity"><span class="brand-name">'+esc(data.name)+'</span><span class="brand-role">'+esc(data.role||'Digital Artist')+'</span></span>');
 $('.brand').setAttribute('aria-label', data.name+' — Portfolio home');
@@ -97,7 +123,7 @@ function home(){
    (featured.length?'<a class="hero-feature" id="hero-open"><span class="hero-feature-meta"><span id="hero-category"></span><strong id="hero-project-title"></strong></span>'+icon('right')+'</a>':'')+
    (data.demo?'<div class="hero-credit">PORTFOLIO PREVIEW · DEMO ART</div>':'')+
   '</section>'+
-  '<section class="categories" aria-label="Portfolio categories"><div class="category-grid">'+data.categories.map(c=>'<a class="category-card" href="'+categoryURL(c.id)+'">'+art(c)+'<span class="card-shade"></span>'+(c.id==='video'?'<span class="video-play">'+icon('play')+'</span>':'')+'<span class="card-label">'+icon(c.icon)+esc(c.label)+'<span class="category-count">'+data.projects.filter(p=>p.category===c.id).length+'</span></span></a>').join('')+'</div></section>'
+  '<section class="categories" aria-label="Portfolio categories"><div class="category-grid" style="--category-cols:'+Math.min(4,Math.max(1,data.categories.length))+'">'+data.categories.map(c=>'<a class="category-card" href="'+categoryURL(c.id)+'">'+art(c)+'<span class="card-shade"></span>'+(viewerType(c)==='video'?'<span class="video-play">'+icon('play')+'</span>':'')+'<span class="card-label">'+icon(c.icon)+esc(c.label)+'<span class="category-count">'+data.projects.filter(p=>p.category===c.id).length+'</span></span></a>').join('')+'</div></section>'
  );
  const background=$('#hero-image');
  if(!featured.length){
@@ -134,7 +160,7 @@ const selectedURL=(category,id)=>categoryURL(category)+'/'+encodeURIComponent(id
 function projectCard(p,category){
  return '<a class="work-item" href="'+selectedURL(category,p.id)+'" data-project-id="'+esc(p.id)+'">'+
   '<span class="work-item-image"><img src="'+esc(p.thumbnail||projectImage(p))+'" alt="" loading="lazy" decoding="async">'+
-   ((p.category==='video'&&p.video)||(p.category==='3d'&&p.model)?'<span class="work-item-type">'+icon(p.category==='video'?'play':'cube')+'</span>':'')+
+   ((projectType(p)==='video'&&p.video)||(projectType(p)==='model'&&p.model)?'<span class="work-item-type">'+icon(projectType(p)==='video'?'play':'cube')+'</span>':'')+
   '</span><span class="work-item-title">'+esc(p.title)+'</span></a>';
 }
 
@@ -215,18 +241,18 @@ function renderPreview(p){
  const preview=$('#work-preview');
  const previousVideo=preview.querySelector('video');
  if(previousVideo)previousVideo.pause();
- if(p.category==='3d'&&p.model){render3DPreview(p,preview);return;}
+ if(projectType(p)==='model'&&p.model){render3DPreview(p,preview);return;}
  const images=[{src:projectImage(p),caption:p.title},...(p.gallery||[]).map(g=>typeof g==='string'?{src:g,caption:''}:g).filter(g=>g&&g.src)];
  let index=0;
- const videoMode=p.category==='video'&&!!p.video;
+ const videoMode=projectType(p)==='video'&&!!p.video;
  preview.innerHTML=
   '<div id="work-media"></div>'+
   '<div class="work-project-info"><h2>'+esc(p.title)+'</h2>'+
    (p.tools?'<p class="work-tools">'+esc(p.tools)+'</p>':'')+projectSoftware(p)+
    (p.description?'<p class="work-description">'+esc(p.description)+'</p>':'')+
    (p.role||p.date?'<dl class="work-facts">'+(p.role?'<div><dt>My contribution</dt><dd>'+esc(p.role)+'</dd></div>':'')+(p.date?'<div><dt>Year</dt><dd>'+esc(String(p.date).slice(0,4))+'</dd></div>':'')+'</dl>':'')+
-   (p.category==='3d'&&!p.model?'<p class="work-no-model">3D model not available yet.</p>':'')+
-   (p.category==='video'&&!p.video?'<p class="work-no-model">Video not available yet.</p>':'')+
+   (projectType(p)==='model'&&!p.model?'<p class="work-no-model">3D model not available yet.</p>':'')+
+   (projectType(p)==='video'&&!p.video?'<p class="work-no-model">Video not available yet.</p>':'')+
    (p.demo?'<p class="notice">Demo artwork · replace with actual work.</p>':'')+
   '</div>';
  const media=$('#work-media');
@@ -374,7 +400,8 @@ function profileEntries(items){
 }
 function profileContactRow(label,url,description,ic){
  if(!url&&!data.demo)return '';
- const content=icon(ic)+'<span class="profile-contact-text"><strong>'+esc(label)+'</strong><span>'+esc(url?description:'Not added yet')+'</span></span>';
+ const logo=label==='LinkedIn'?'linkedin':label==='ArtStation'?'artstation':'';
+ const content=(logo?'<img class="contact-brand-logo" src="assets/social/'+logo+'.svg" alt="" width="24" height="24">':icon(ic))+'<span class="profile-contact-text"><strong>'+esc(label)+'</strong><span>'+esc(url?description:'Not added yet')+'</span></span>';
  return url
   ?'<a class="profile-contact-row" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+content+icon('link')+'</a>'
   :'<div class="profile-contact-row unavailable">'+content+'</div>';
